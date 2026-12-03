@@ -8,3 +8,12 @@ environment = "local"
 tenant_id = ""
 client_id = ""
 client_secret = ""
+
+# Ustawienia backendu (opcjonalne; zmienne środowiskowe mają pierwszeństwo).
+# Pełna lista: backend/README.md
+[backend]
+database_url = "sqlite:///./data/ecg_backend.db"
+redis_url = "redis://localhost:6379/0"
+data_dir = "data"
+execution_mode = "inline"   # inline = bez Redis, celery = worker
+module_dispatch = "mock"    # mock = wbudowane moduły, celery = prawdziwe moduły
