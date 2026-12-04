@@ -1,0 +1,50 @@
+# Rejestr modułów analitycznych.
+# Dodanie nowego modułu = dopisanie wpisu (bez zmian w orkiestratorze).
+#
+# task          - nazwa zadania Celery rejestrowanego przez moduł
+# queue         - kolejka, na której nasłuchuje worker modułu
+# timeout_s     - maksymalny czas jednego wywołania
+# depends_on    - moduły, które muszą się policzyć wcześniej (ich wyniki trafiają do `inputs`)
+# signal_source - skąd moduł dostaje signal_ref: raw | <MODUŁ> (results.signal_ref) | none
+# methods       - dostępne metody i ich domyślne parametry
+modules:
+  ECG_PREPROCESSING:
+    description: Filtracja sygnału EKG
+    task: ecg_preprocessing.analyze
+    queue: ecg_queue
+    timeout_s: 120
+    depends_on: []
+    signal_source: raw
+    default_method: butterworth_bandpass
+    methods:
+      moving_average: {window_ms: 40}
+      butterworth_highpass: {cutoff_hz: 0.5, order: 4}
+      butterworth_lowpass: {cutoff_hz: 40.0, order: 4}
+      butterworth_bandpass: {low_hz: 0.5, high_hz: 40.0, order: 4}
+      savitzky_golay: {window_length: 15, polyorder: 3}
+
+  R_PEAKS:
+    description: Detekcja załamków R
+    task: r_peaks.analyze
+    queue: r_peaks_queue
+    timeout_s: 120
+    depends_on: [ECG_PREPROCESSING]
+    signal_source: ECG_PREPROCESSING
+    default_method: pan_tompkins
+    methods:
+      pan_tompkins: {}
+      hilbert: {}
+      wavelet: {}
+
+  HRV1:
+    description: Parametry czasowe i częstotliwościowe HRV
+    task: hrv1.analyze
+    queue: hrv1_queue
+    timeout_s: 60
+    depends_on: [R_PEAKS]
+    signal_source: none
+    default_method: lomb_scargle
+    methods:
+      dft: {}
+      lomb_scargle: {}
+      welch: {}
