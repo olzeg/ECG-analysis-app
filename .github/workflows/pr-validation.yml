@@ -29,11 +29,10 @@ jobs:
           sleep 15
       
       - name: Run Backend Tests
-        # if python test framework is installed in container, you can run tests using the following command
-        run: docker compose exec backend pytest tests/
+        run: docker compose exec -T backend /app/.venv/bin/pytest tests/
       
       - name: Run Module Tests (ECG Preprocessing)
-        run: docker composeexec -T module-ecg-preprocessing python -m unittest discover -s tests/ecg/
+        run: docker compose exec -T module-ecg-preprocessing /app/.venv/bin/python -m unittest discover -s tests/ecg/
       
       - name: Tear down services
         if: always()
