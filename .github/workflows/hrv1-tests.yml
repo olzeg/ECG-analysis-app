@@ -1,0 +1,39 @@
+name: HRV1 tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "modules/HRV1/**"
+      - "shared/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/hrv1-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "modules/HRV1/**"
+      - "shared/**"
+
+jobs:
+  hrv1-tests:
+    name: HRV1 unit + contract tests, Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Run HRV1 tests
+        run: uv run pytest modules/HRV1/tests -q
+      - name: Build standalone HRV1 image
+        run: docker build -f modules/HRV1/Dockerfile -t hrv1:ci .
+      - name: Smoke test container
+        run: |
+          docker run -d --name hrv1 -p 8000:8000 hrv1:ci
+          for i in $(seq 1 20); do curl -fsS http://localhost:8000/health && break; sleep 1; done
+          curl -fsS -X POST -H "Content-Type: application/json" \
+            -d @modules/HRV1/example_request.json http://localhost:8000/analyze | grep '"status":"ok"'
+          docker rm -f hrv1
