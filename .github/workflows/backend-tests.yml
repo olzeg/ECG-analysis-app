@@ -1,0 +1,40 @@
+name: Backend tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "shared/**"
+      - "database/**"
+
+jobs:
+  backend-tests:
+    name: Backend unit + API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Run tests
+        run: uv run --locked pytest backend/tests -q
+
+  database-migrations:
+    name: Database migrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Check migrations apply
+        env:
+          DATABASE_URL: sqlite:///./ci_migrations.db
+        run: uv run --locked alembic -c database/alembic.ini upgrade head

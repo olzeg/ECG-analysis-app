@@ -11,10 +11,10 @@ HRV1, HRV2**.
 
 | Folder | Co tu robimy |
 | --- | --- |
-| `backend/` | API i organizacja analiz; kod w `src/`, testy w `tests/` |
+| `backend/` | API i organizacja analiz; kod w `src/`, testy w `tests/` — opis: [backend/README.md](backend/README.md) |
 | `frontend/` | Strona: HTML, CSS, JavaScript i wykresy |
 | `modules/` | Cztery moduły EKG; każdy ma własne `src/` i `tests/` |
-| `shared/` | Wspólny odczyt MIT-BIH (`data_io/`) i formaty komunikacji (`contracts/`) |
+| `shared/` | Wspólny odczyt/zapis sygnałów (`data_io/`) i kontrakt modułów (`contracts/`, opis: [docs/module-contract.md](docs/module-contract.md)) |
 | `database/` | Migracje i skrypty bazy, nie pliki danych |
 | `infra/`, `docker/`, `.github/` | Azure, kontenery i automatyzacja — Cloud/DevOps |
 | `tests/` | Testy współpracy komponentów i całej aplikacji |

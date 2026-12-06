@@ -1,3 +1,13 @@
+# Wspólne zmienne środowiskowe backendu i modułów (opis: backend/README.md)
+x-app-env: &app-env
+  APP_ENV: local
+  DATABASE_URL: postgresql+psycopg://user:password@database:5432/ecg_db
+  REDIS_URL: redis://redis:6379/0
+  DATA_DIR: /app/data
+  PYTHONPATH: /app:/app/backend/src
+  EXECUTION_MODE: celery
+  MODULE_DISPATCH: celery
+
 services:
   database:
     image: postgres:15-alpine
@@ -8,6 +18,11 @@ services:
       POSTGRES_DB: ecg_db
     volumes:
       - pqdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d ecg_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - app-network
 
@@ -17,27 +32,65 @@ services:
     networks:
       - app-network
 
+  # API: przed startem wykonuje migracje bazy (Alembic)
   backend:
     build:
       context: ./backend/src/backend
       dockerfile: docker/Dockerfile.python
-    command: ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["sh", "-c", "alembic -c database/alembic.ini upgrade head && python -m uvicorn ecg_backend.main:app --host 0.0.0.0 --port 8000"]
+    environment: *app-env
     ports:
       - "8000:8000"
     depends_on:
-      - database
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - shared_data:/app/data
+    networks:
+      - app-network
+
+  # Worker orkiestratora: bierze analizy z backend_queue i woła moduły po kolei
+  backend-worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+    command: ["python", "-m", "celery", "-A", "ecg_backend.worker", "worker", "-Q", "backend_queue", "--concurrency=4", "--loglevel=info"]
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      - backend
       - redis
     volumes:
       - shared_data:/app/data
     networks:
       - app-network
-  
+
+  # Uproszczone moduły do developmentu, dopóki prawdziwe nie są gotowe:
+  #   docker compose --profile mock up --build
+  mock-modules:
+    profiles: ["mock"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+    command: ["python", "-m", "celery", "-A", "ecg_backend.mock_modules.celery_app", "worker", "-Q", "ecg_queue,r_peaks_queue,hrv1_queue", "--loglevel=info"]
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      - redis
+    volumes:
+      - shared_data:/app/data
+    networks:
+      - app-network
+
   module-ecg-preprocessing:
     build:
       context: .
       dockerfile: docker/Dockerfile.python
     command: ["python", "-m", "celery", "-A", "modules.ECG_PREPROCESSING.celery_app", "worker", "-Q", "ecg_queue", "--loglevel=info"]
     restart: unless-stopped
+    environment: *app-env
     depends_on:
       - redis
     volumes:
@@ -51,6 +104,7 @@ services:
       dockerfile: docker/Dockerfile.python
     command: ["python", "-m", "celery", "-A", "modules.HRV1.celery_app", "worker", "-Q", "hrv1_queue", "--loglevel=info"]
     restart: unless-stopped
+    environment: *app-env
     depends_on:
       - redis
     volumes:
@@ -64,6 +118,7 @@ services:
       dockerfile: docker/Dockerfile.python
     command: ["python", "-m", "celery", "-A", "modules.HRV2.celery_app", "worker", "-Q", "hrv2_queue", "--loglevel=info"]
     restart: unless-stopped
+    environment: *app-env
     depends_on:
       - redis
     volumes:
@@ -77,30 +132,29 @@ services:
       dockerfile: docker/Dockerfile.python
     command: ["python", "-m", "celery", "-A", "modules.R_PEAKS.celery_app", "worker", "-Q", "r_peaks_queue", "--loglevel=info"]
     restart: unless-stopped
+    environment: *app-env
     depends_on:
       - redis
     volumes:
       - shared_data:/app/data
     networks:
       - app-network
-  # Jak frontend będzie gotowy, odkomentuj poniższe linie i dostosuj konfigurację do swoich potrzeb
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   restart: unless-stopped
-  #   ports:
-  #     - "3000:80"
-  #   depends_on:
-  #     - backend
-  #   networks:
-  #     - app-network
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - app-network
 
   flower:
     image: mher/flower:latest
     restart: unless-stopped
     environment:
-      # Wskazanie adresu brokera Redis zdefiniowanego wcześniej
       - CELERY_BROKER_URL=redis://redis:6379/0
     ports:
       - "5555:5555"
