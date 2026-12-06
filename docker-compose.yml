@@ -139,24 +139,22 @@ services:
       - shared_data:/app/data
     networks:
       - app-network
-  # Jak frontend będzie gotowy, odkomentuj poniższe linie i dostosuj konfigurację do swoich potrzeb
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   restart: unless-stopped
-  #   ports:
-  #     - "3000:80"
-  #   depends_on:
-  #     - backend
-  #   networks:
-  #     - app-network
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - app-network
 
   flower:
     image: mher/flower:latest
     restart: unless-stopped
     environment:
-      # Wskazanie adresu brokera Redis zdefiniowanego wcześniej
       - CELERY_BROKER_URL=redis://redis:6379/0
     ports:
       - "5555:5555"
