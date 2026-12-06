@@ -44,6 +44,8 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         title="ECG Analysis API",
         version=__version__,
         description=DESCRIPTION,
+        # Request logging is handled by request_context below.
+        telemetry={"logs": False},
         openapi_tags=[
             {"name": "signals", "description": "Wgrywanie i odczyt sygnałów EKG"},
             {"name": "analyses", "description": "Zlecanie analiz, statusy i wyniki"},
