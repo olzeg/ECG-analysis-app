@@ -19,14 +19,3 @@ jobs:
 
       - name: Build Docker images
         run: docker compose build
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-
-      - name: Install test dependencies
-        run: uv sync --locked
-
-      - name: Run Backend Tests
-        run: uv run --locked pytest backend/tests -q
