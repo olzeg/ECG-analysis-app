@@ -74,7 +74,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.python
-    command: ["python", "-m", "celery", "-A", "ecg_backend.mock_modules.celery_app", "worker", "-Q", "ecg_queue,r_peaks_queue,hrv1_queue", "--loglevel=info"]
+    command: ["python", "-m", "celery", "-A", "ecg_backend.mock_modules.celery_app", "worker", "-Q", "ecg_queue,r_peaks_queue", "--loglevel=info"]
     restart: unless-stopped
     environment: *app-env
     depends_on:
