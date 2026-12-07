@@ -31,8 +31,9 @@ modules:
     depends_on: [ECG_PREPROCESSING]
     signal_source: ECG_PREPROCESSING
     default_method: pan_tompkins
+    # Pełna lista parametrów i ich znaczenie: modules/R_PEAKS/README.md
     methods:
-      pan_tompkins: {}
+      pan_tompkins: {low_hz: 5.0, high_hz: 15.0, filter_order: 2, integration_window_ms: 150.0, refractory_ms: 200.0, t_wave_window_ms: 360.0, searchback_factor: 1.66, search_window_ms: 75.0, polarity: auto}
       hilbert: {}
       wavelet: {}
 
