@@ -44,7 +44,8 @@ modules:
     depends_on: [R_PEAKS]
     signal_source: none
     default_method: lomb_scargle
+    # Pełna lista parametrów i ich znaczenie: modules/HRV1/README.md
     methods:
-      dft: {}
-      lomb_scargle: {}
-      welch: {}
+      lomb_scargle: {correction: remove, ls_oversampling: 4.0}
+      dft: {correction: remove, interp_fs_hz: 4.0, window: hann}
+      welch: {correction: remove, interp_fs_hz: 4.0, welch_segment_s: 120.0, welch_overlap: 0.5}
