@@ -35,8 +35,8 @@ services:
   # API: przed startem wykonuje migracje bazy (Alembic)
   backend:
     build:
-      context: ./backend/src/backend
-      dockerfile: docker/Dockerfile.python
+      context: .
+      dockerfile: ./docker/Dockerfile.python
     command: ["sh", "-c", "alembic -c database/alembic.ini upgrade head && python -m uvicorn ecg_backend.main:app --host 0.0.0.0 --port 8000"]
     environment: *app-env
     ports:
