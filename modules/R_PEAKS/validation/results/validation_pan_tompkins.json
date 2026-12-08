@@ -1,0 +1,40 @@
+{
+  "summary": {
+    "method": "pan_tompkins",
+    "params": {
+      "low_hz": 5.0,
+      "high_hz": 15.0,
+      "filter_order": 2,
+      "integration_window_ms": 150.0,
+      "refractory_ms": 200.0,
+      "t_wave_window_ms": 360.0,
+      "searchback_factor": 1.66,
+      "search_window_ms": 75.0,
+      "polarity": "auto"
+    },
+    "tolerance_ms": 150.0,
+    "tp": 2273,
+    "fp": 0,
+    "fn": 0,
+    "sensitivity": 1.0,
+    "ppv": 1.0,
+    "f1": 1.0
+  },
+  "records": [
+    {
+      "record": "100",
+      "channel": "MLII",
+      "n_ref": 2273,
+      "n_det": 2273,
+      "tp": 2273,
+      "fp": 0,
+      "fn": 0,
+      "sensitivity": 1.0,
+      "ppv": 1.0,
+      "f1": 1.0,
+      "mean_error_ms": 1.5104854084176567,
+      "std_error_ms": 1.8788512746292467,
+      "tolerance_ms": 150.0
+    }
+  ]
+}
