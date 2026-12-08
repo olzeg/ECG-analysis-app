@@ -36,7 +36,7 @@ services:
   backend:
     build:
       context: .
-      dockerfile: docker/Dockerfile.python
+      dockerfile: ./docker/Dockerfile.python
     command: ["sh", "-c", "alembic -c database/alembic.ini upgrade head && python -m uvicorn ecg_backend.main:app --host 0.0.0.0 --port 8000"]
     environment: *app-env
     ports:
@@ -74,7 +74,7 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.python
-    command: ["python", "-m", "celery", "-A", "ecg_backend.mock_modules.celery_app", "worker", "-Q", "ecg_queue,r_peaks_queue,hrv1_queue", "--loglevel=info"]
+    command: ["python", "-m", "celery", "-A", "ecg_backend.mock_modules.celery_app", "worker", "-Q", "ecg_queue,r_peaks_queue", "--loglevel=info"]
     restart: unless-stopped
     environment: *app-env
     depends_on:
