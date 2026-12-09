@@ -1,0 +1,45 @@
+
+name: ECG Preprocessing tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "modules/ECG_PREPROCESSING/**"
+      - "shared/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/ecg-preprocessing.yml"
+  push:
+    branches: [main]
+    paths:
+      - "modules/ECG_PREPROCESSING/**"
+      - "shared/**"
+
+jobs:
+  ecg-preprocessing-tests:
+    name: ECG Preprocessing unit + handler + Celery tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run ECG Preprocessing tests
+        run: uv run pytest modules/ECG_PREPROCESSING/tests -q
+
+      - name: Check Celery worker registration
+        run: |
+          uv run python -c "
+          from modules.ECG_PREPROCESSING.celery_app import app, analyze
+          assert analyze.name == 'ecg_preprocessing.analyze'
+          assert app.conf.task_default_queue == 'ecg_queue'
+          assert analyze.name in app.tasks
+          print('ECG_PREPROCESSING Celery worker registered correctly')
+          "
