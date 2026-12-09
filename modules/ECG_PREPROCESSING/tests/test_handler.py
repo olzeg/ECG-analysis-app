@@ -105,3 +105,27 @@ def test_handle_invalid_signal_file(input_request):
 
     assert response["status"] == "error"
     assert response["errors"][0]["code"] == "SIGNAL_NOT_FOUND"
+
+
+def test_handle_invalid_filter_parameters(input_request):
+    """Nieprawidłowe parametry filtru powinny zwrócić kontrolowany błąd."""
+    request, _, _, _ = input_request
+    request["params"] = {"high_hz": 130.0}
+
+    response = handle(request)
+
+    assert response["status"] == "error"
+    assert response["errors"][0]["code"] == "INVALID_SIGNAL_OR_PARAMS"
+
+
+def test_handle_too_short_signal(input_request):
+    """Zbyt krótki sygnał powinien zwrócić kontrolowany błąd."""
+    request, signal_ref, _, data_dir = input_request
+
+    short_signal = np.array([1.0, 2.0, 3.0])
+    save_signal(short_signal.reshape(-1, 1), signal_ref, data_dir)
+
+    response = handle(request)
+
+    assert response["status"] == "error"
+    assert response["errors"][0]["code"] == "INVALID_SIGNAL_OR_PARAMS"

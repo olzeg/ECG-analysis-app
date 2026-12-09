@@ -29,6 +29,16 @@ def _validate_signal(x: np.ndarray, fs: float) -> np.ndarray:
     return x
 
 
+def _apply_sos_filter(sos: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """Stosuje filtr SOS i zamienia błędy długości sygnału na FilterError."""
+    try:
+        return sosfiltfilt(sos, x)
+    except ValueError as exc:
+        raise FilterError(
+            "Sygnał jest zbyt krótki do zastosowania tego filtru."
+        ) from exc
+
+
 def butterworth_bandpass(
     x: np.ndarray,
     fs: float,
@@ -52,7 +62,7 @@ def butterworth_bandpass(
         fs=fs,
         output="sos",
     )
-    return sosfiltfilt(sos, x)
+    return _apply_sos_filter(sos, x)
 
 
 def butterworth_highpass(
@@ -71,7 +81,7 @@ def butterworth_highpass(
         raise FilterError("order musi być dodatnią liczbą całkowitą.")
 
     sos = butter(order, cutoff_hz, btype="highpass", fs=fs, output="sos")
-    return sosfiltfilt(sos, x)
+    return _apply_sos_filter(sos, x)
 
 
 def butterworth_lowpass(
@@ -90,7 +100,7 @@ def butterworth_lowpass(
         raise FilterError("order musi być dodatnią liczbą całkowitą.")
 
     sos = butter(order, cutoff_hz, btype="lowpass", fs=fs, output="sos")
-    return sosfiltfilt(sos, x)
+    return _apply_sos_filter(sos, x)
 
 
 def moving_average(

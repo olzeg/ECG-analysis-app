@@ -67,3 +67,37 @@ def test_filter_rejects_nan_values():
 
     with pytest.raises(FilterError):
         FILTERS["butterworth_bandpass"](signal, 250.0)
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "butterworth_bandpass",
+        "butterworth_highpass",
+        "butterworth_lowpass",
+    ],
+)
+def test_butterworth_rejects_too_short_signal(method):
+    """Filtry Butterwortha powinny odrzucić zbyt krótki sygnał."""
+    signal = np.array([1.0, 2.0, 3.0])
+
+    with pytest.raises(FilterError, match="zbyt krótki"):
+        FILTERS[method](signal, 250.0)
+
+
+def test_bandpass_reduces_60hz_component(sample_signal):
+    """Filtr pasmowoprzepustowy powinien tłumić zakłócenie 60 Hz."""
+    signal, fs = sample_signal
+
+    filtered = FILTERS["butterworth_bandpass"](signal, fs)
+
+    frequencies = np.fft.rfftfreq(len(signal), d=1 / fs)
+    original_spectrum = np.abs(np.fft.rfft(signal))
+    filtered_spectrum = np.abs(np.fft.rfft(filtered))
+
+    index_60hz = np.argmin(np.abs(frequencies - 60.0))
+
+    original_60hz = original_spectrum[index_60hz]
+    filtered_60hz = filtered_spectrum[index_60hz]
+
+    assert filtered_60hz < original_60hz * 0.1
