@@ -25,9 +25,9 @@ Do odczytu/zapisu służy ``shared.data_io.signal_store``.
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 CONTRACT_VERSION = "1"
 
@@ -109,3 +109,24 @@ class ModuleResponse(BaseModel):
     version: str
     results: dict[str, Any] = Field(default_factory=dict)
     errors: list[ModuleError] = Field(default_factory=list)
+
+    @classmethod
+    def failure(
+        cls, module: str, version: str, code: str, message: str, details: dict[str, Any] | None = None
+    ) -> Self:
+        return cls(
+            status="error",
+            module=module,
+            version=version,
+            errors=[ModuleError(code=code, message=message, details=details or {})],
+        )
+
+    @classmethod
+    def invalid_request(cls, module: str, version: str, exc: ValidationError) -> Self:
+        return cls.failure(
+            module,
+            version,
+            "INVALID_REQUEST",
+            "Żądanie niezgodne z kontraktem ModuleRequest.",
+            {"errors": exc.errors(include_url=False, include_context=False)},
+        )

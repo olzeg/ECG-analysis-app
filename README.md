@@ -1,8 +1,7 @@
 # Projekt diagnostyka · analiza EKG
 
-Wspólne repo zespołu: strona → backend → analizy EKG → zapis i wyniki.
-Na razie sam szkielet, bez aplikacji. Moduły: **ECG_PREPROCESSING, R_PEAKS,
-HRV1, HRV2**.
+Wspólne repo zespołu obejmuje frontend, backend oraz moduły analizy EKG
+**ECG_PREPROCESSING**, **R_PEAKS** i **HRV1**. Katalog `modules/HRV2/` zawiera szkielet przyszłego modułu.
 
 > **Hasła, klucze API, tokeny i dane dostępowe do Azure nigdy nie trafiają
 > do kodu, notebooków ani commitów. Wpisuj je tylko do lokalnej konfiguracji.**
@@ -13,7 +12,7 @@ HRV1, HRV2**.
 | --- | --- |
 | `backend/` | API i organizacja analiz; kod w `src/`, testy w `tests/` — opis: [backend/README.md](backend/README.md) |
 | `frontend/` | Strona: HTML, CSS, JavaScript i wykresy |
-| `modules/` | Cztery moduły EKG; każdy ma własne `src/` i `tests/` |
+| `modules/` | Moduły EKG z własnymi katalogami `src/` i `tests/` |
 | `shared/` | Wspólny odczyt/zapis sygnałów (`data_io/`) i kontrakt modułów (`contracts/`, opis: [docs/module-contract.md](docs/module-contract.md)) |
 | `database/` | Migracje i skrypty bazy, nie pliki danych |
 | `infra/`, `docker/`, `.github/` | Azure, kontenery i automatyzacja — Cloud/DevOps |
@@ -60,7 +59,7 @@ bibliotekami i osobnym środowiskiem projektu — nie miesza ich z innymi projek
 Gdy wpiszesz **`uv add numpy`**, uv zapisze wymaganie w `pyproject.toml`,
 zaktualizuje `uv.lock` i zainstaluje bibliotekę w `.venv`. Nie musisz ręcznie
 dopisywać jej do listy. **`pyproject.toml` i `uv.lock` commitujemy razem**,
-a `.venv` zostaje lokalnie. Na start lista bibliotek jest pusta.
+a `.venv` zostaje lokalnie.
 
 ```powershell
 uv add numpy                 # dodaj potrzebną bibliotekę
@@ -82,6 +81,16 @@ przesyłaj innym `.venv`. Jeden główny projekt uv obsługuje na razie cały ko
 Python. [Więcej o uv](https://docs.astral.sh/uv/guides/projects/).
 
 ## Konfiguracja: dlaczego dwa pliki?
+
+- Ustawienia zależne od środowiska definiujemy w `ecg_backend/core/config.py`,
+  a lokalnie nadpisujemy je w sekcji `[backend]` lub przez zmienne środowiskowe.
+  Starsze pliki bez sekcji `[backend]` korzystają z wartości domyślnych backendu.
+- Wspólny format błędów HTTP jest w `ecg_backend/core/errors.py`. Moduły zwracają
+  błędy zgodne z `ModuleResponse` ze `shared/contracts/module_contract.py`.
+  Komunikat specyficzny dla danej walidacji zapisujemy przy tej walidacji.
+- Parametry algorytmu zapisujemy w `src/config.py` danego modułu. Nazwy metod
+  i wartości domyślne udostępniane przez API opisuje `ecg_backend/modules.yaml`.
+  Przy ich zmianie aktualizujemy oba miejsca. Stałe używane w jednym komponencie zapisujemy w tym komponencie.
 
 - **`config.example.toml`** — pusty wzór dla wszystkich, zapisany w Git.
   Pokazuje nazwy ustawień. **Nigdy nie wpisuj tu prawdziwych sekretów.**

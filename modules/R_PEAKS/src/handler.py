@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from modules.R_PEAKS.src import pan_tompkins
 from modules.R_PEAKS.src.config import (DEFAULT_METHOD, IMPLEMENTED_METHODS, METHODS, MIN_DURATION_S,
                                         MODULE_NAME, MODULE_VERSION)
-from shared.contracts.module_contract import ModuleError, ModuleRequest, ModuleResponse
+from shared.contracts.module_contract import ModuleRequest, ModuleResponse
 from shared.data_io import load_channel
 
 log = logging.getLogger("r_peaks")
@@ -36,13 +36,6 @@ class RPeaksError(Exception):
     def __init__(self, code: str, message: str, details: dict | None = None):
         super().__init__(message)
         self.code, self.message, self.details = code, message, details or {}
-
-
-def _error(code: str, message: str, details: dict | None = None) -> dict[str, Any]:
-    return ModuleResponse(
-        status="error", module=MODULE_NAME, version=MODULE_VERSION,
-        errors=[ModuleError(code=code, message=message, details=details or {})],
-    ).model_dump()
 
 
 def resolve_params(method: str, user_params: dict[str, Any]) -> tuple[dict[str, Any], list[dict]]:
@@ -90,8 +83,7 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
     try:
         req = ModuleRequest.model_validate(request)
     except ValidationError as exc:
-        return _error("INVALID_REQUEST", "Żądanie niezgodne z kontraktem ModuleRequest.",
-                      {"errors": exc.errors(include_url=False, include_context=False)})
+        return ModuleResponse.invalid_request(MODULE_NAME, MODULE_VERSION, exc).model_dump()
     ids = {"analysis_id": req.metadata.analysis_id, "step_id": req.metadata.step_id}
     method = req.method or DEFAULT_METHOD
     fs = req.sampling_frequency
@@ -116,10 +108,12 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
             raise RPeaksError("TOO_FEW_PEAKS", "Wykryto mniej niż 2 załamki R.", {"count": int(peaks.size)})
     except RPeaksError as exc:
         log.warning("R_PEAKS błąd %s: %s %s", exc.code, exc.message, ids)
-        return _error(exc.code, exc.message, exc.details)
+        return ModuleResponse.failure(MODULE_NAME, MODULE_VERSION, exc.code, exc.message, exc.details).model_dump()
     except Exception as exc:  # noqa: BLE001
         log.exception("R_PEAKS nieoczekiwany błąd %s", ids)
-        return _error("INTERNAL_ERROR", f"Nieoczekiwany błąd modułu R_PEAKS: {type(exc).__name__}")
+        return ModuleResponse.failure(
+            MODULE_NAME, MODULE_VERSION, "INTERNAL_ERROR", f"Nieoczekiwany błąd modułu R_PEAKS: {type(exc).__name__}"
+        ).model_dump()
 
     duration_s = x.size / fs
     results = {

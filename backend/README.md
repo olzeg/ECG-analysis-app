@@ -34,10 +34,11 @@ backend/src/ecg_backend/
   schemas/             modele Pydantic odpowiedzi/zapytań
   services/            signal_reader, storage, orchestrator, dispatcher, retry, ...
   mock_modules/        uproszczone moduły do developmentu (szablon dla autorów modułów)
-backend/tests/         pytest (59 testów)
+backend/tests/         testy backendu (pytest)
 database/              alembic.ini + migrations/ (schemat backendu)
 shared/contracts/      kontrakt modułu (ModuleRequest / ModuleResponse)
 shared/data_io/        zapis/odczyt sygnałów .npy (backend i moduły)
+shared/celery_config.py wspólny transport Redis i serializacja JSON
 ```
 
 ## Uruchomienie lokalne bez Dockera (SQLite, wbudowane moduły)
@@ -70,8 +71,10 @@ Usługi backendu: `backend` (API, port 8000, przed startem robi migracje) i
 uv run pytest
 ```
 
-Testy używają SQLite w pamięci i modułów-atrap, nie potrzebują Dockera ani Redis.
-CI: `.github/workflows/backend-tests.yml`.
+Domyślny zestaw obejmuje backend, moduły analityczne i testy integracyjne.
+Testy backendu używają SQLite w pamięci i modułów testowych. Przepływy pełnego
+stosu Docker są w `tests/e2e/`. CI uruchamia testy backendu przez
+`.github/workflows/backend-tests.yml`.
 
 ## Konfiguracja (zmienne środowiskowe)
 

@@ -41,6 +41,27 @@ def test_request_id_is_echoed(client):
     assert client.get("/health").headers["X-Request-ID"]
 
 
+def test_internal_error_keeps_request_id(container):
+    app = create_app(container=container)
+
+    @app.get("/test-error")
+    def fail():
+        raise RuntimeError("Awaria w teście")
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get("/test-error", headers={"X-Request-ID": "internal-error-test"})
+
+    body = assert_error(response, 500, "INTERNAL_ERROR")
+    assert body["request_id"] == response.headers["X-Request-ID"] == "internal-error-test"
+    assert body["message"] == "Wewnętrzny błąd serwera"
+
+
+def test_method_not_allowed_keeps_allow_header(client):
+    response = client.post("/health")
+    assert_error(response, 405, "METHOD_NOT_ALLOWED")
+    assert "GET" in response.headers["Allow"]
+
+
 def test_openapi_documents_v1(client):
     paths = client.get("/openapi.json").json()["paths"]
     for p in ("/api/v1/signals", "/api/v1/analyses", "/api/v1/analyses/{analysis_id}/results", "/api/v1/modules"):

@@ -6,6 +6,7 @@ celery -A ecg_backend.worker worker -Q backend_queue --loglevel=info
 from __future__ import annotations
 
 import logging
+from functools import cache
 
 from celery.signals import worker_process_init
 
@@ -14,29 +15,26 @@ from ecg_backend.container import Container, build_container
 from ecg_backend.core.config import ExecutionMode, get_settings
 from ecg_backend.core.context import request_id_var
 from ecg_backend.core.logging import configure_logging
+from ecg_backend.services.task_queue import RUN_ANALYSIS_TASK
 
 app = celery_app
 logger = logging.getLogger(__name__)
-_container: Container | None = None
 
 
+@cache
 def get_container() -> Container:
-    global _container
-    if _container is None:
-        settings = get_settings().model_copy(update={"execution_mode": ExecutionMode.CELERY})
-        _container = build_container(settings)
-    return _container
+    settings = get_settings().model_copy(update={"execution_mode": ExecutionMode.CELERY})
+    return build_container(settings)
 
 
 @worker_process_init.connect
 def _init_worker(**_: object) -> None:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_json)
-    global _container
-    _container = None  # nowe połączenia DB po forku
+    get_container.cache_clear()  # nowe połączenia DB po forku
 
 
-@celery_app.task(name="backend.run_analysis", bind=True, acks_late=True, reject_on_worker_lost=True)
+@celery_app.task(name=RUN_ANALYSIS_TASK, bind=True, acks_late=True, reject_on_worker_lost=True)
 def run_analysis(self, analysis_id: str, request_id: str | None = None) -> str | None:  # noqa: ANN001
     token = request_id_var.set(request_id)
     try:

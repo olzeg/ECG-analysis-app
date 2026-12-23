@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import ErrorBox from "../components/ErrorBox.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
+import { ANALYSIS_STATUS_LABELS } from "../analysisStatus.js";
 import { getAnalyses, getSignals } from "../api.js";
 import { formatDate } from "../utils.js";
 
@@ -75,11 +76,9 @@ export default function HistoryPage(props) {
           Status
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">wszystkie</option>
-            <option value="PENDING">Oczekuje</option>
-            <option value="RUNNING">Trwa</option>
-            <option value="DONE">Zakończona</option>
-            <option value="PARTIAL">Częściowo</option>
-            <option value="FAILED">Błąd</option>
+            {Object.entries(ANALYSIS_STATUS_LABELS).map(([status, label]) => (
+              <option key={status} value={status}>{label}</option>
+            ))}
           </select>
         </label>
       </div>

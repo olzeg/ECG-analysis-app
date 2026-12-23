@@ -1,9 +1,7 @@
+import { ANALYSIS_STATUS_LABELS } from "../analysisStatus.js";
+
 const LABELS = {
-  PENDING: "Oczekuje",
-  RUNNING: "Trwa",
-  DONE: "Zakończona",
-  PARTIAL: "Częściowo",
-  FAILED: "Błąd",
+  ...ANALYSIS_STATUS_LABELS,
   SKIPPED: "Pominięty",
 };
 

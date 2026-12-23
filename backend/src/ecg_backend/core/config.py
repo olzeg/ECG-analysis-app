@@ -7,6 +7,7 @@ przychodzi ze zmiennych środowiskowych (sekrety z Key Vault).
 
 from __future__ import annotations
 
+import tomllib
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
@@ -14,10 +15,15 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import (
     BaseSettings,
+    InitSettingsSource,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
-    TomlConfigSettingsSource,
+    SettingsError,
 )
+
+from shared.celery_config import DEFAULT_LOG_LEVEL, DEFAULT_REDIS_URL
+
+LOCAL_CONFIG_PATH = Path("config.local.toml")
 
 
 class ExecutionMode(StrEnum):
@@ -35,11 +41,11 @@ class Settings(BaseSettings):
 
     app_env: str = Field(default="local", description="local / dev / test / prod")
     git_sha: str = "unknown"
-    log_level: str = "INFO"
+    log_level: str = DEFAULT_LOG_LEVEL
     log_json: bool = True
 
     database_url: str = "sqlite:///./data/ecg_backend.db"
-    redis_url: str = "redis://localhost:6379/0"
+    redis_url: str = DEFAULT_REDIS_URL
     data_dir: Path = Path("data")
 
     execution_mode: ExecutionMode = ExecutionMode.CELERY
@@ -72,9 +78,13 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        toml = TomlConfigSettingsSource(
-            settings_cls, toml_file=Path("config.local.toml"), toml_table_header=("backend",)
-        )
+        backend_config = {}
+        if LOCAL_CONFIG_PATH.is_file():
+            with LOCAL_CONFIG_PATH.open("rb") as file:
+                backend_config = tomllib.load(file).get("backend", {})
+            if not isinstance(backend_config, dict):
+                raise SettingsError(f"Sekcja [backend] w {LOCAL_CONFIG_PATH} musi być tabelą TOML")
+        toml = InitSettingsSource(settings_cls, backend_config)
         return (init_settings, env_settings, toml, file_secret_settings)
 
     @property
