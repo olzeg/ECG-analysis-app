@@ -111,20 +111,6 @@ services:
       - shared_data:/app/data
     networks:
       - app-network
-  
-  module-hrv2:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.python
-    command: ["python", "-m", "celery", "-A", "modules.HRV2.celery_app", "worker", "-Q", "hrv2_queue", "--loglevel=info"]
-    restart: unless-stopped
-    environment: *app-env
-    depends_on:
-      - redis
-    volumes:
-      - shared_data:/app/data
-    networks:
-      - app-network
 
   module-r-peaks:
     build:

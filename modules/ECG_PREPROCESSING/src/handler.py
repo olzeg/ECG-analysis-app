@@ -17,11 +17,7 @@ from modules.ECG_PREPROCESSING.src.config import (
     MODULE_VERSION,
 )
 from modules.ECG_PREPROCESSING.src.filters import FILTERS, FilterError
-from shared.contracts.module_contract import (
-    ModuleError,
-    ModuleRequest,
-    ModuleResponse,
-)
+from shared.contracts.module_contract import ModuleRequest, ModuleResponse
 from shared.data_io.signal_store import load_channel, save_signal
 
 log = logging.getLogger("ecg_preprocessing")
@@ -40,26 +36,6 @@ class PreprocessingError(Exception):
         self.code = code
         self.message = message
         self.details = details or {}
-
-
-def _error(
-    code: str,
-    message: str,
-    details: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Buduje odpowiedź błędu zgodną z ModuleResponse."""
-    return ModuleResponse(
-        status="error",
-        module=MODULE_NAME,
-        version=MODULE_VERSION,
-        errors=[
-            ModuleError(
-                code=code,
-                message=message,
-                details=details or {},
-            )
-        ],
-    ).model_dump()
 
 
 def resolve_params(
@@ -110,16 +86,7 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
     try:
         req = ModuleRequest.model_validate(request)
     except ValidationError as exc:
-        return _error(
-            "INVALID_REQUEST",
-            "Żądanie niezgodne z kontraktem ModuleRequest.",
-            {
-                "errors": exc.errors(
-                    include_url=False,
-                    include_context=False,
-                )
-            },
-        )
+        return ModuleResponse.invalid_request(MODULE_NAME, MODULE_VERSION, exc).model_dump()
 
     try:
         if not req.signal_ref:
@@ -203,11 +170,13 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
             exc.code,
             exc.message,
         )
-        return _error(exc.code, exc.message, exc.details)
+        return ModuleResponse.failure(MODULE_NAME, MODULE_VERSION, exc.code, exc.message, exc.details).model_dump()
 
     except Exception as exc:
         log.exception("Nieoczekiwany błąd ECG_PREPROCESSING")
-        return _error(
+        return ModuleResponse.failure(
+            MODULE_NAME,
+            MODULE_VERSION,
             "INTERNAL_ERROR",
             f"Nieoczekiwany błąd modułu: {type(exc).__name__}",
-        )
+        ).model_dump()

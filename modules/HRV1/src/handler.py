@@ -23,16 +23,9 @@ from pydantic import ValidationError
 from modules.HRV1.src.analysis import analyze_peaks, analyze_rr
 from modules.HRV1.src.config import MODULE_NAME, MODULE_VERSION
 from modules.HRV1.src.rr import HRVInputError
-from shared.contracts.module_contract import ModuleError, ModuleRequest, ModuleResponse
+from shared.contracts.module_contract import ModuleRequest, ModuleResponse
 
 log = logging.getLogger("hrv1")
-
-
-def _error(code: str, message: str, details: dict | None = None) -> dict[str, Any]:
-    return ModuleResponse(
-        status="error", module=MODULE_NAME, version=MODULE_VERSION,
-        errors=[ModuleError(code=code, message=message, details=details or {})],
-    ).model_dump()
 
 
 def _find_rr_input(inputs: dict[str, Any]) -> dict[str, Any] | None:
@@ -47,8 +40,7 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
     try:
         req = ModuleRequest.model_validate(request)
     except ValidationError as exc:
-        return _error("INVALID_REQUEST", "Żądanie niezgodne z kontraktem ModuleRequest.",
-                      {"errors": exc.errors(include_url=False, include_context=False)})
+        return ModuleResponse.invalid_request(MODULE_NAME, MODULE_VERSION, exc).model_dump()
     ids = {"analysis_id": req.metadata.analysis_id, "step_id": req.metadata.step_id}
 
     try:
@@ -61,18 +53,24 @@ def handle(request: dict[str, Any]) -> dict[str, Any]:
         else:
             peaks_input = req.inputs.get("R_PEAKS") or {}
             if peaks_input.get("r_peaks") is None:
-                return _error("MISSING_INPUT",
-                              "Brak danych wejściowych: oczekiwano inputs.R_PEAKS.r_peaks lub inputs.*.rr_ms.")
+                return ModuleResponse.failure(
+                    MODULE_NAME,
+                    MODULE_VERSION,
+                    "MISSING_INPUT",
+                    "Brak danych wejściowych: oczekiwano inputs.R_PEAKS.r_peaks lub inputs.*.rr_ms.",
+                ).model_dump()
             results = analyze_peaks(peaks_input["r_peaks"], req.sampling_frequency,
                                     method=req.method, params=req.params,
                                     beat_labels=peaks_input.get("beat_labels"))
             results["input_source"] = "r_peaks"
     except HRVInputError as exc:
         log.warning("HRV1 błąd danych %s: %s %s", exc.code, exc.message, ids)
-        return _error(exc.code, exc.message, exc.details)
+        return ModuleResponse.failure(MODULE_NAME, MODULE_VERSION, exc.code, exc.message, exc.details).model_dump()
     except Exception as exc:  # noqa: BLE001
         log.exception("HRV1 nieoczekiwany błąd %s", ids)
-        return _error("INTERNAL_ERROR", f"Nieoczekiwany błąd modułu HRV1: {type(exc).__name__}")
+        return ModuleResponse.failure(
+            MODULE_NAME, MODULE_VERSION, "INTERNAL_ERROR", f"Nieoczekiwany błąd modułu HRV1: {type(exc).__name__}"
+        ).model_dump()
 
     results["elapsed_ms"] = round((time.perf_counter() - started) * 1000.0, 2)
     log.info("HRV1 ok method=%s n_nn=%s warnings=%d elapsed_ms=%s %s", results["method"],

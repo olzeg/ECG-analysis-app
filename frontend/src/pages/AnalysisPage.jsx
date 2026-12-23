@@ -9,8 +9,8 @@ import EcgChart from "../components/EcgChart.jsx";
 import ModuleResults from "../components/ModuleResults.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { SignalInfo } from "./UploadPage.jsx";
+import { isFinalAnalysisStatus } from "../analysisStatus.js";
 import {
-  FINAL_STATUSES,
   getAnalysis,
   getAnalysisResults,
   getModules,
@@ -95,7 +95,7 @@ export default function AnalysisPage(props) {
           setAnalysis(a);
           if (a.signal_id !== signalId) props.onSignalChange(a.signal_id);
           setChannel(a.channel);
-          if (FINAL_STATUSES.indexOf(a.status) !== -1) {
+          if (isFinalAnalysisStatus(a.status)) {
             return getAnalysisResults(analysisId).then(function (r) {
               if (!stopped) setResults(r);
             });
@@ -165,7 +165,7 @@ export default function AnalysisPage(props) {
       });
   }
 
-  const running = analysis && FINAL_STATUSES.indexOf(analysis.status) === -1;
+  const running = analysis && !isFinalAnalysisStatus(analysis.status);
 
   return (
     <div>

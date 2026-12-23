@@ -1,32 +1,39 @@
 const API_URL = "/api/v1";
+const LIST_LIMIT = 200;
+
+class ApiError extends Error {
+  constructor(response, data) {
+    const apiError = data?.error;
+    const detail = data?.detail;
+    let message = apiError?.message;
+    if (!message && detail) {
+      message = typeof detail === "string" ? detail : "Niepoprawne dane wejściowe";
+    }
+
+    super(message || `Błąd serwera (${response.status})`);
+    this.status = response.status;
+    this.code = apiError?.code ?? null;
+    this.requestId = apiError?.request_id ?? response.headers.get("X-Request-ID");
+  }
+}
 
 async function request(path, options) {
   let response;
   try {
     response = await fetch(API_URL + path, options);
-  } catch (e) {
-    throw new Error("Brak połączenia z backendem. Sprawdź, czy serwer działa.");
+  } catch (cause) {
+    throw new Error("Brak połączenia z backendem. Sprawdź, czy serwer działa.", { cause });
   }
 
   let data = null;
   try {
     data = await response.json();
-  } catch (e) {
-    data = null;
+  } catch {
+    // Odpowiedź proxy może nie zawierać JSON.
   }
 
   if (!response.ok) {
-    let message = "Błąd serwera (" + response.status + ")";
-    if (data && data.error && data.error.message) {
-      message = data.error.message;
-    } else if (data && data.detail) {
-      message = typeof data.detail === "string" ? data.detail : "Niepoprawne dane wejściowe";
-    }
-    const error = new Error(message);
-    error.status = response.status;
-    error.code = data && data.error ? data.error.code : null;
-    error.requestId = data && data.error ? data.error.request_id : null;
-    throw error;
+    throw new ApiError(response, data);
   }
   return data;
 }
@@ -54,7 +61,7 @@ export function uploadSignal(files, samplingFrequency, source, name) {
 }
 
 export function getSignals() {
-  return request("/signals" + query({ limit: 200 }));
+  return request("/signals" + query({ limit: LIST_LIMIT }));
 }
 
 export function getSignal(signalId) {
@@ -88,7 +95,7 @@ export function startAnalysis(body, idempotencyKey) {
 }
 
 export function getAnalyses(signalId, status) {
-  return request("/analyses" + query({ signal_id: signalId, status: status, limit: 200 }));
+  return request("/analyses" + query({ signal_id: signalId, status, limit: LIST_LIMIT }));
 }
 
 export function getAnalysis(analysisId) {
@@ -105,8 +112,6 @@ export function getStepSignal(analysisId, moduleName, startS, endS, maxPoints) {
       query({ start_s: startS, end_s: endS, max_points: maxPoints })
   );
 }
-
-export const FINAL_STATUSES = ["DONE", "PARTIAL", "FAILED"];
 
 export function newIdempotencyKey() {
   if (window.crypto && window.crypto.randomUUID) {

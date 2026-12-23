@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from functools import cache
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,7 +19,7 @@ from ecg_backend.api import health
 from ecg_backend.api.v1 import router as v1_router
 from ecg_backend.container import Container, build_container
 from ecg_backend.core.config import Settings, get_settings
-from ecg_backend.core.context import request_id_var
+from ecg_backend.core.context import REQUEST_ID_HEADER, request_id_var
 from ecg_backend.core.errors import register_error_handlers
 from ecg_backend.core.logging import configure_logging
 
@@ -60,20 +61,21 @@ def create_app(settings: Settings | None = None, container: Container | None = N
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
-        expose_headers=["X-Request-ID", "Location", "Idempotent-Replayed"],
+        expose_headers=[REQUEST_ID_HEADER, "Location", "Idempotent-Replayed"],
     )
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # noqa: ANN001, ANN202
-        rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+        rid = request.headers.get(REQUEST_ID_HEADER) or uuid.uuid4().hex
         rid = rid[:64]
+        request.state.request_id = rid
         token = request_id_var.set(rid)
         started = time.perf_counter()
         try:
             response = await call_next(request)
         finally:
             request_id_var.reset(token)
-        response.headers["X-Request-ID"] = rid
+        response.headers[REQUEST_ID_HEADER] = rid
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
         if request.url.path not in ("/health", "/ready"):
             logger.info(
@@ -94,9 +96,12 @@ def create_app(settings: Settings | None = None, container: Container | None = N
     return app
 
 
-def __getattr__(name: str):  # noqa: ANN202 - leniwe tworzenie `app` dla uvicorn
+@cache
+def _default_app() -> FastAPI:
+    return create_app()
+
+
+def __getattr__(name: str) -> FastAPI:
     if name == "app":
-        global app
-        app = create_app()
-        return app
+        return _default_app()
     raise AttributeError(name)

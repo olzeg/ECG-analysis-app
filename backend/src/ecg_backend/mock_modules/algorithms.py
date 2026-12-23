@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from shared.contracts.module_contract import ModuleError, ModuleRequest, ModuleResponse
+from shared.contracts.module_contract import MODULE_TASK_NAMES, ModuleName, ModuleRequest, ModuleResponse
 from shared.data_io.signal_store import load_channel, save_signal
 
 MOCK_VERSION = "0.1.0-mock"
@@ -58,11 +58,8 @@ def r_peaks(request: dict[str, Any], data_dir: str | None = None) -> dict[str, A
             peaks.append(peak)
         i = j + 1
     if len(peaks) < 2:
-        return ModuleResponse(
-            status="error",
-            module="R_PEAKS",
-            version=MOCK_VERSION,
-            errors=[ModuleError(code="TOO_FEW_PEAKS", message="Wykryto mniej niż 2 załamki R")],
+        return ModuleResponse.failure(
+            ModuleName.R_PEAKS, MOCK_VERSION, "TOO_FEW_PEAKS", "Wykryto mniej niż 2 załamki R"
         ).model_dump()
     return ModuleResponse(
         status="ok",
@@ -76,11 +73,8 @@ def hrv1(request: dict[str, Any], data_dir: str | None = None) -> dict[str, Any]
     req = ModuleRequest.model_validate(request)
     peaks = np.asarray(req.inputs.get("R_PEAKS", {}).get("r_peaks", []), dtype=np.float64)
     if peaks.size < 3:
-        return ModuleResponse(
-            status="error",
-            module="HRV1",
-            version=MOCK_VERSION,
-            errors=[ModuleError(code="TOO_FEW_RR", message="Za mało interwałów RR")],
+        return ModuleResponse.failure(
+            ModuleName.HRV1, MOCK_VERSION, "TOO_FEW_RR", "Za mało interwałów RR"
         ).model_dump()
     rr_ms = np.diff(peaks) / req.sampling_frequency * 1000.0
     diff = np.diff(rr_ms)
@@ -99,9 +93,9 @@ def hrv1(request: dict[str, Any], data_dir: str | None = None) -> dict[str, Any]
 
 
 HANDLERS = {
-    "ecg_preprocessing.analyze": ecg_preprocessing,
-    "r_peaks.analyze": r_peaks,
-    "hrv1.analyze": hrv1,
+    MODULE_TASK_NAMES[ModuleName.ECG_PREPROCESSING]: ecg_preprocessing,
+    MODULE_TASK_NAMES[ModuleName.R_PEAKS]: r_peaks,
+    MODULE_TASK_NAMES[ModuleName.HRV1]: hrv1,
 }
 
 

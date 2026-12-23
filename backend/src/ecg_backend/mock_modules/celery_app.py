@@ -5,27 +5,25 @@ celery -A ecg_backend.mock_modules.celery_app worker -Q ecg_queue,r_peaks_queue,
 
 from __future__ import annotations
 
-import os
-
-from celery import Celery
-
 from ecg_backend.mock_modules import algorithms
+from shared.celery_config import make_json_celery
+from shared.contracts.module_contract import MODULE_TASK_NAMES, ModuleName
 
-redis_url = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
-app = Celery("mock_modules", broker=redis_url, backend=redis_url)
-app.conf.update(task_serializer="json", result_serializer="json", accept_content=["json"])
+app = make_json_celery("mock_modules")
 
 
-@app.task(name="ecg_preprocessing.analyze")
+# Atrapy używają tych samych nazw zadań co prawdziwe moduły.
+# Każde zadanie rejestrujemy tylko na tej instancji Celery.
+@app.task(name=MODULE_TASK_NAMES[ModuleName.ECG_PREPROCESSING], shared=False)
 def ecg_preprocessing(request: dict) -> dict:
     return algorithms.ecg_preprocessing(request)
 
 
-@app.task(name="r_peaks.analyze")
+@app.task(name=MODULE_TASK_NAMES[ModuleName.R_PEAKS], shared=False)
 def r_peaks(request: dict) -> dict:
     return algorithms.r_peaks(request)
 
 
-@app.task(name="hrv1.analyze")
+@app.task(name=MODULE_TASK_NAMES[ModuleName.HRV1], shared=False)
 def hrv1(request: dict) -> dict:
     return algorithms.hrv1(request)

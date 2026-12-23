@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -13,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from ecg_backend.core.context import request_id_var
+from ecg_backend.core.context import REQUEST_ID_HEADER
 
 logger = logging.getLogger(__name__)
 
@@ -52,15 +53,30 @@ class ServiceUnavailable(AppError):
     status_code = 503
 
 
-def error_body(code: str, message: str, details: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {
-        "error": {
-            "code": code,
-            "message": message,
-            "details": details or {},
-            "request_id": request_id_var.get(),
-        }
-    }
+def _error_response(
+    request: Request,
+    status_code: int,
+    code: str,
+    message: str,
+    details: dict[str, Any] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", None)
+    response = JSONResponse(
+        {
+            "error": {
+                "code": code,
+                "message": message,
+                "details": details or {},
+                "request_id": request_id,
+            }
+        },
+        status_code=status_code,
+        headers=headers,
+    )
+    if request_id is not None:
+        response.headers[REQUEST_ID_HEADER] = request_id
+    return response
 
 
 _HTTP_CODES = {
@@ -73,26 +89,28 @@ _HTTP_CODES = {
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
-    async def _app_error(_: Request, exc: AppError) -> JSONResponse:
+    async def _app_error(request: Request, exc: AppError) -> JSONResponse:
         logger.info("app_error", extra={"code": exc.code, "status": exc.status_code})
-        return JSONResponse(error_body(exc.code, exc.message, exc.details), exc.status_code)
+        return _error_response(request, exc.status_code, exc.code, exc.message, exc.details)
 
     @app.exception_handler(RequestValidationError)
-    async def _validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
         errors = [
             {"loc": list(e.get("loc", ())), "msg": e.get("msg"), "type": e.get("type")}
             for e in exc.errors()
         ]
-        return JSONResponse(
-            error_body("VALIDATION_ERROR", "Niepoprawne dane wejściowe", {"errors": errors}), 422
+        return _error_response(
+            request, 422, "VALIDATION_ERROR", "Niepoprawne dane wejściowe", {"errors": errors}
         )
 
     @app.exception_handler(StarletteHTTPException)
-    async def _http(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+    async def _http(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         code = _HTTP_CODES.get(exc.status_code, "HTTP_ERROR")
-        return JSONResponse(error_body(code, str(exc.detail)), exc.status_code)
+        return _error_response(request, exc.status_code, code, str(exc.detail), headers=exc.headers)
 
     @app.exception_handler(Exception)
-    async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
-        logger.exception("unhandled_error")
-        return JSONResponse(error_body("INTERNAL_ERROR", "Wewnętrzny błąd serwera"), 500)
+    async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception(
+            "unhandled_error", exc_info=exc, extra={"request_id": getattr(request.state, "request_id", None)}
+        )
+        return _error_response(request, 500, "INTERNAL_ERROR", "Wewnętrzny błąd serwera")
